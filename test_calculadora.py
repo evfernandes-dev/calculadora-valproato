@@ -28,3 +28,9 @@ class CalcularMensalTest(unittest.TestCase):
         resultado = calcular_mensal(1, 30, sobra_inicial=30)
         self.assertEqual(resultado["total_caixas"], 0)
         self.assertEqual(resultado["sobra_final"], 0)
+
+    def test_rejeita_entradas_invalidas(self):
+        casos = [(0, 1, 0), (-1, 1, 0), (1, 0, 0), (1, -1, 0), (1, 1, -1)]
+        for caso in casos:
+            with self.subTest(entrada=caso), self.assertRaises(ValueError):
+                calcular_mensal(*caso)
