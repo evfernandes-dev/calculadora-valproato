@@ -15,3 +15,11 @@ class CalcularMensalTest(unittest.TestCase):
         self.assertEqual(resultado["linhas"], esperado)
         self.assertEqual(resultado["total_caixas"], 2)
         self.assertEqual(resultado["sobra_final"], 10)
+
+    def test_limites_de_caixas_inteiras(self):
+        casos = [(49, 1, 1), (50, 1, 0), (51, 2, 49), (100, 2, 0)]
+        for quantidade, caixas, sobra in casos:
+            with self.subTest(quantidade=quantidade):
+                resultado = calcular_mensal(1, quantidade)
+                self.assertEqual(resultado["total_caixas"], caixas)
+                self.assertEqual(resultado["sobra_final"], sobra)
