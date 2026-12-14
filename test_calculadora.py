@@ -23,3 +23,8 @@ class CalcularMensalTest(unittest.TestCase):
                 resultado = calcular_mensal(1, quantidade)
                 self.assertEqual(resultado["total_caixas"], caixas)
                 self.assertEqual(resultado["sobra_final"], sobra)
+
+    def test_sobra_inicial_cobre_exatamente_o_mes(self):
+        resultado = calcular_mensal(1, 30, sobra_inicial=30)
+        self.assertEqual(resultado["total_caixas"], 0)
+        self.assertEqual(resultado["sobra_final"], 0)
