@@ -1,26 +1,24 @@
 # Valproate Calculator
 
-Python desktop app that helps plan valproate dispensing in a public pharmacy. It calculates sealed boxes and remaining tablets, and stores patient and dispensing history in MySQL.
+This CustomTkinter app counts whole boxes of 50 tablets and carries
+unused tablets into the next month. The interface assumes 30 days per month.
 
-> Study project. It is not a diagnostic or prescribing tool. Use fictional data only.
-
-## Stack
-
-Python · CustomTkinter · MySQL · mysql-connector-python
-
-## How it works
-
-- Each box contains 50 tablets and cannot be split.
-- Tablets per month = tablets per day × 30.
-- The app shows how many boxes to dispense and the remaining balance.
+Use this calculator only for inventory simulations with fictional data.
 
 ## Run
 
-Requirements: Python 3.10+ and MySQL.
+Use Python 3.10+ with Tkinter in a virtual environment.
 
-```bash
-pip install -r requirements.txt
+```sh
+python -m pip install -r requirements.txt
 python app.py
 ```
 
-Database credentials are set in `database.py`. Move them to environment variables before using real data.
+Calculations work offline. To save records, configure `DB_CONFIG` in
+[database.py](database.py) for a local MySQL instance. The app creates
+the database and tables on startup. Keep credentials out of commits.
+
+## Tests
+
+Run `python -m unittest -v` to check the arithmetic with synthetic inputs.
+The tests require only the Python standard library.
