@@ -20,14 +20,8 @@ def calcular_mensal(meses, cp_por_mes, sobra_inicial=0):
     total_caixas = 0
 
     for mes in range(1, meses + 1):
-        falta = cp_por_mes - sobra
-        if falta < 0:
-            falta = 0
-
-        if falta == 0:
-            caixas = 0
-        else:
-            caixas = math.ceil(falta / COMPRIMIDOS_POR_CAIXA)
+        falta = max(0, cp_por_mes - sobra)
+        caixas = math.ceil(falta / COMPRIMIDOS_POR_CAIXA)
 
         recebe = caixas * COMPRIMIDOS_POR_CAIXA
         sobra_final = sobra + recebe - cp_por_mes
@@ -39,7 +33,7 @@ def calcular_mensal(meses, cp_por_mes, sobra_inicial=0):
         })
 
         sobra = sobra_final
-        total_caixas = total_caixas + caixas
+        total_caixas += caixas
 
     return {
         "meses": meses,
