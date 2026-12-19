@@ -1,7 +1,7 @@
 # Interface da calculadora de Valproato com integração MySQL
 import customtkinter as ctk
 from tkinter import ttk
-from calculadora import calcular_mensal
+from calculadora import COMPRIMIDOS_POR_CAIXA, calcular_mensal
 from database import inicializar_banco, buscar_paciente, salvar_ou_atualizar_paciente, obter_ultima_sobra, salvar_dispensacao
 
 ctk.set_appearance_mode("dark")
@@ -28,7 +28,7 @@ FONTE_TABELA_FORTE = ("Segoe UI", 14, "bold")
 FONTE_CABECALHO = ("Segoe UI", 14, "bold")
 
 # Apenas para apresentação: cada caixa tem 50 comprimidos.
-CP_POR_CAIXA_EXIBICAO = 50
+CP_POR_CAIXA_EXIBICAO = COMPRIMIDOS_POR_CAIXA
 
 # Conversão usada pelo preenchimento automático: comprimidos por dia -> por mês.
 DIAS_POR_MES = 30
