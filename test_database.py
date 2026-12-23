@@ -22,6 +22,13 @@ class FalhaDoBancoTests(unittest.TestCase):
         with patch("database.obter_conexao", return_value=conexao):
             self.assertEqual(database.obter_ultima_sobra(1), 0)
 
+    def test_busca_o_documento_com_ou_sem_pontuacao(self) -> None:
+        conexao = MagicMock()
+        with patch("database.obter_conexao", return_value=conexao):
+            database.buscar_paciente("111.222.333-44")
+        _query, valores = conexao.cursor.return_value.execute.call_args.args
+        self.assertEqual(valores, ("%111.222.333-44%", "11122233344", "11122233344"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -67,8 +67,15 @@ def inicializar_banco():
         print(f"Erro ao inicializar o banco de dados MySQL: {e}")
         return False
 
+def limpar_documento(texto):
+    """Tira ponto, traço e espaço, para o mesmo número digitado de outro jeito ser encontrado."""
+    return "".join(c for c in (texto or "") if c not in ".- ")
+
 def buscar_paciente(termo):
-    """Busca pacientes por Nome, CPF (documento) ou Cartão SUS."""
+    """Busca pacientes por Nome, CPF (documento) ou Cartão SUS.
+
+    Registros antigos têm o mesmo número em documento e sus, então a busca olha os dois campos.
+    """
     try:
         conn = obter_conexao(usar_database=True)
         cursor = conn.cursor(dictionary=True)
@@ -76,10 +83,13 @@ def buscar_paciente(termo):
         query = """
             SELECT id, nome, documento, sus
             FROM pacientes
-            WHERE nome LIKE %s OR documento = %s OR sus = %s
+            WHERE nome LIKE %s
+               OR REPLACE(REPLACE(REPLACE(documento, '.', ''), '-', ''), ' ', '') = %s
+               OR REPLACE(REPLACE(REPLACE(sus, '.', ''), '-', ''), ' ', '') = %s
         """
         termo_like = f"%{termo}%"
-        cursor.execute(query, (termo_like, termo, termo))
+        numero = limpar_documento(termo)
+        cursor.execute(query, (termo_like, numero, numero))
         resultados = cursor.fetchall()
 
         cursor.close()
