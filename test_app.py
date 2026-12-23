@@ -7,6 +7,10 @@ from unittest.mock import MagicMock, patch
 
 from database import BancoError
 
+ANA = {"id": 1, "nome": "Ana Teste", "documento": "11122233344", "sus": None, "ultima": None}
+BRUNO = {"id": 2, "nome": "Bruno Um", "documento": "22233344455", "sus": None, "ultima": None}
+BRUNA = {"id": 3, "nome": "Bruna Dois", "documento": None, "sus": None, "ultima": None}
+
 
 class Campo:
     """Faz o papel de um CTkEntry."""
@@ -48,10 +52,37 @@ class TelaTests(unittest.TestCase):
     def aviso(self) -> str:
         return self.app.lbl_status_paciente.configure.call_args.kwargs["text"]
 
+    def buscar(self, *resposta, sobra=0) -> None:
+        with patch("pacientes.buscar_paciente", side_effect=resposta):
+            with patch.object(self.app, "obter_ultima_sobra", return_value=sobra):
+                self.app.buscar_paciente_acao()
+
+    def na_tela(self) -> tuple:
+        paciente = self.app.paciente_atual
+        campos = (self.app.entry_nome_paciente, self.app.entry_doc_paciente, self.app.entry_sobra)
+        return (paciente and paciente["id"], *(campo.get() for campo in campos))
+
+    def test_varios_resultados_nao_carregam_ninguem(self) -> None:
+        self.preencher(nome_paciente="Ana Teste")
+        self.buscar([ANA], sobra=40)
+        self.assertEqual(self.na_tela(), (1, "Ana Teste", "11122233344", "40"))
+
+        self.preencher(nome_paciente="Brun", doc_paciente="")
+        with patch.object(self.app, "escolher_paciente") as escolher:
+            self.buscar([BRUNA, BRUNO])
+        escolher.assert_called_once_with([BRUNA, BRUNO])
+        self.assertEqual(self.na_tela(), (None, "Brun", "", ""))
+
+    def test_carregar_troca_todos_os_campos_juntos(self) -> None:
+        self.preencher(nome_paciente="Ana Teste")
+        self.buscar([ANA], sobra=40)
+        with patch.object(self.app, "obter_ultima_sobra", return_value=0):
+            self.app.carregar_paciente(BRUNA)
+        self.assertEqual(self.na_tela(), (3, "Bruna Dois", "", "0"))
+
     def test_falha_na_busca_mostra_erro_e_apaga_a_sobra_anterior(self) -> None:
         self.preencher(nome_paciente="Ana", sobra="40")
-        with patch.object(self.app, "buscar_paciente", side_effect=BancoError("a busca falhou")):
-            self.app.buscar_paciente_acao()
+        self.buscar(BancoError("a busca falhou"))
         self.assertIn("ERRO no banco", self.aviso())
         self.assertEqual(self.app.entry_sobra.get(), "")
 

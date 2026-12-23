@@ -81,11 +81,13 @@ def buscar_paciente(termo):
         cursor = conn.cursor(dictionary=True)
 
         query = """
-            SELECT id, nome, documento, sus
+            SELECT id, nome, documento, sus,
+                   (SELECT MAX(data_dispensacao) FROM dispensacoes WHERE paciente_id = pacientes.id) AS ultima
             FROM pacientes
             WHERE nome LIKE %s
                OR REPLACE(REPLACE(REPLACE(documento, '.', ''), '-', ''), ' ', '') = %s
                OR REPLACE(REPLACE(REPLACE(sus, '.', ''), '-', ''), ' ', '') = %s
+            ORDER BY nome, id
         """
         termo_like = f"%{termo}%"
         numero = limpar_documento(termo)

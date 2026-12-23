@@ -3,7 +3,7 @@ import customtkinter as ctk
 from tkinter import ttk
 from calculadora import COMPRIMIDOS_POR_CAIXA, calcular_mensal
 from database import BancoError, inicializar_banco, buscar_paciente, salvar_ou_atualizar_paciente, obter_ultima_sobra, salvar_dispensacao
-from pacientes import CadastroRecusado, separar_documento
+from pacientes import CadastroRecusado, documento_de, procurar, separar_documento
 
 ctk.set_appearance_mode("dark")
 
@@ -109,8 +109,8 @@ btn_buscar.grid(row=1, column=3, padx=14, pady=4, sticky="ew")
 lbl_status_paciente = ctk.CTkLabel(paciente_frame, text="Digite o nome ou documento e clique em Buscar para carregar sobras anteriores.", font=FONTE_ERRO, text_color="#A8A8A8")
 lbl_status_paciente.grid(row=2, column=0, columnspan=4, padx=14, pady=(4, 12), sticky="w")
 
-# Variável para armazenar o ID do paciente carregado/selecionado
-paciente_atual_id = None
+# Paciente carregado do banco (None = nenhum)
+paciente_atual = None
 
 # ==========================================
 # FRAME 2: CAMPOS DE DOSES E MESES
@@ -321,59 +321,100 @@ tabela.tag_configure("par", background="#1E1E1E", foreground="#FFFFFF", font=FON
 tabela.tag_configure("impar", background="#2A2A2A", foreground="#FFFFFF", font=FONTE_TABELA_FORTE)
 
 
-def buscar_paciente_acao():
-    global paciente_atual_id
-    if not db_ok:
-        lbl_status_paciente.configure(text="MySQL está offline. Operando sem banco de dados.", text_color="#E57373")
-        return
+def escrever(campo, texto):
+    campo.delete(0, "end")
+    if texto:
+        campo.insert(0, texto)
+
+
+def avisar(texto, cor="#E57373"):
+    lbl_status_paciente.configure(text=texto, text_color=cor)
+
+
+def mostrar_paciente(paciente, nome, doc, sobra):
+    """Troca paciente, nome, documento e sobra juntos, para nunca misturar duas pessoas na tela."""
+    global paciente_atual
+    paciente_atual = paciente
+    escrever(entry_nome_paciente, nome)
+    escrever(entry_doc_paciente, doc)
+    escrever(entry_sobra, sobra)
+    tabela.delete(*tabela.get_children())
+    lbl_total.configure(text="Preencha os dados e clique em Calcular.")
+    lbl_erro.configure(text="")
+
+
+def carregar_paciente(p):
     try:
-        buscar_e_carregar()
+        sobra = obter_ultima_sobra(p["id"])
     except BancoError as e:
-        paciente_atual_id = None
-        entry_sobra.delete(0, "end")
-        lbl_status_paciente.configure(text=f"ERRO no banco: {e}. Tente de novo.", text_color="#E57373")
+        avisar(f"ERRO no banco: {e}. Tente de novo.")
+        return
+    mostrar_paciente(p, p["nome"], documento_de(p), str(sobra))
+    avisar(f"Paciente: {p['nome']} | Sobra anterior: {sobra} cps.", "#81C784")
 
 
-def buscar_e_carregar():
-    global paciente_atual_id
+def escolher_paciente(encontrados):
+    """Lista quem foi encontrado. Nada é carregado até a pessoa escolher."""
+    popup = ctk.CTkToplevel(janela)
+    popup.title("Escolha o paciente")
+    popup.geometry("820x420")
+    popup.configure(fg_color=FUNDO)
+    popup.transient(janela)
+    ctk.CTkLabel(popup, text=f"{len(encontrados)} cadastro(s). Confira o nome e o documento antes de carregar.", font=FONTE_LABEL, text_color=TEXTO).pack(pady=(14, 6))
 
-    termo = entry_nome_paciente.get().strip() or entry_doc_paciente.get().strip()
-    if not termo:
-        lbl_status_paciente.configure(text="Digite um nome ou documento para buscar.", text_color="#E57373")
+    colunas = (("Nome", 340), ("Documento", 180), ("Última dispensação", 170), ("Cadastro", 90))
+    lista = ttk.Treeview(popup, columns=[c for c, _ in colunas], show="headings", selectmode="browse")
+    for coluna, largura in colunas:
+        lista.heading(coluna, text=coluna)
+        lista.column(coluna, width=largura, anchor="w" if coluna == "Nome" else "center")
+    paciente_da_linha = {}
+    for p in encontrados:
+        ultima = f"{p['ultima']:%d/%m/%Y}" if p["ultima"] else "nenhuma"
+        linha = lista.insert("", "end", values=(p["nome"], documento_de(p) or "sem documento", ultima, p["id"]))
+        paciente_da_linha[linha] = p
+
+    def carregar_selecionado(_evento=None):
+        if lista.selection():
+            p = paciente_da_linha[lista.selection()[0]]
+            popup.destroy()
+            carregar_paciente(p)
+
+    ctk.CTkButton(popup, text="Carregar selecionado", height=40, font=FONTE_BOTAO, command=carregar_selecionado).pack(side="bottom", pady=14)
+    barra = ttk.Scrollbar(popup, command=lista.yview)
+    barra.pack(side="right", fill="y")
+    lista.configure(yscrollcommand=barra.set)
+    lista.pack(padx=(14, 0), fill="both", expand=True)
+    lista.bind("<Double-1>", carregar_selecionado)
+    popup.wait_visibility()
+    popup.grab_set()
+
+
+def buscar_paciente_acao():
+    if not db_ok:
+        avisar("MySQL está offline. Operando sem banco de dados.")
         return
 
-    resultados = buscar_paciente(termo)
-    if not resultados:
-        lbl_status_paciente.configure(text="Paciente não encontrado. Será cadastrado ao salvar a dispensação.", text_color="#FFB74D")
-        paciente_atual_id = None
+    nome = entry_nome_paciente.get().strip()
+    doc = entry_doc_paciente.get().strip()
+    if not nome and not doc:
+        avisar("Digite um nome ou documento para buscar.")
         return
 
-    if len(resultados) == 1:
-        p = resultados[0]
-        paciente_atual_id = p['id']
-        entry_nome_paciente.delete(0, "end")
-        entry_nome_paciente.insert(0, p['nome'])
-        entry_doc_paciente.delete(0, "end")
-        if p['documento']:
-            entry_doc_paciente.insert(0, p['documento'])
-        elif p['sus']:
-            entry_doc_paciente.insert(0, p['sus'])
+    mostrar_paciente(None, nome, doc, "")
+    try:
+        encontrados, exato = procurar(nome, doc)
+    except BancoError as e:
+        avisar(f"ERRO no banco: {e}. Tente de novo.")
+        return
 
-        # Busca última sobra
-        ultima_sobra = obter_ultima_sobra(paciente_atual_id)
-        entry_sobra.delete(0, "end")
-        entry_sobra.insert(0, str(ultima_sobra))
-        lbl_status_paciente.configure(text=f"Paciente encontrado! Sobra anterior recuperada: {ultima_sobra} cps.", text_color="#81C784")
+    if not encontrados:
+        escrever(entry_sobra, "0")
+        avisar("Paciente não encontrado. Será cadastrado ao salvar a dispensação.", "#FFB74D")
+    elif exato:
+        carregar_paciente(encontrados[0])
     else:
-        # Se houver mais de um, pega o primeiro por simplicidade ou avisa
-        p = resultados[0]
-        paciente_atual_id = p['id']
-        entry_nome_paciente.delete(0, "end")
-        entry_nome_paciente.insert(0, p['nome'])
-        ultima_sobra = obter_ultima_sobra(paciente_atual_id)
-        entry_sobra.delete(0, "end")
-        entry_sobra.insert(0, str(ultima_sobra))
-        lbl_status_paciente.configure(text=f"Múltiplos pacientes encontrados. Carregado: {p['nome']} (Sobra: {ultima_sobra} cps).", text_color="#FFB74D")
+        avisar(f"{len(encontrados)} cadastro(s) parecido(s). Escolha o certo na lista.", "#FFB74D")
+        escolher_paciente(encontrados)
 
 
 btn_buscar.configure(command=buscar_paciente_acao)
@@ -417,7 +458,7 @@ botao_calcular.configure(command=calcular)
 
 
 def salvar_dispensacao_banco():
-    global paciente_atual_id
+    global paciente_atual
     if not db_ok:
         lbl_erro.configure(text="Erro: MySQL está offline. Não é possível salvar.")
         return
@@ -446,7 +487,7 @@ def salvar_dispensacao_banco():
         lbl_erro.configure(text="Erro ao salvar paciente no MySQL.")
         return
 
-    paciente_atual_id = p_id
+    paciente_atual = {"id": p_id, "nome": nome, "documento": documento, "sus": sus}
 
     # Salva dispensação
     sucesso = salvar_dispensacao(
