@@ -518,6 +518,8 @@ def salvar_dispensacao_banco():
         salvar_dispensacao(
             paciente_id=paciente_atual["id"],
             meses=res["meses"],
+            # A coluna é inteira: 75 por mês vira 2 por dia. O mensal exato continua saindo de
+            # (sobra_inicial + total_caixas * 50 - sobra_final) / meses.
             cp_por_dia=int(entry_cp.get()) // DIAS_POR_MES,
             sobra_inicial=int(entry_sobra.get()),
             total_caixas=res["total_caixas"],
