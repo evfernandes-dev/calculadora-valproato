@@ -2,7 +2,7 @@
 import customtkinter as ctk
 from tkinter import ttk
 from calculadora import COMPRIMIDOS_POR_CAIXA, calcular_mensal
-from database import inicializar_banco, buscar_paciente, salvar_ou_atualizar_paciente, obter_ultima_sobra, salvar_dispensacao
+from database import BancoError, inicializar_banco, buscar_paciente, salvar_ou_atualizar_paciente, obter_ultima_sobra, salvar_dispensacao
 
 ctk.set_appearance_mode("dark")
 
@@ -317,6 +317,16 @@ def buscar_paciente_acao():
     if not db_ok:
         lbl_status_paciente.configure(text="MySQL está offline. Operando sem banco de dados.", text_color="#E57373")
         return
+    try:
+        buscar_e_carregar()
+    except BancoError as e:
+        paciente_atual_id = None
+        entry_sobra.delete(0, "end")
+        lbl_status_paciente.configure(text=f"ERRO no banco: {e}. Tente de novo.", text_color="#E57373")
+
+
+def buscar_e_carregar():
+    global paciente_atual_id
 
     termo = entry_nome_paciente.get().strip() or entry_doc_paciente.get().strip()
     if not termo:

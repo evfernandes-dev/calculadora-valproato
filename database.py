@@ -11,6 +11,9 @@ DB_CONFIG = {
     'database': 'calculadora_valproato'
 }
 
+class BancoError(Exception):
+    """Falha no MySQL. A tela mostra o erro em vez de seguir com um valor falso."""
+
 def obter_conexao(usar_database=True):
     """Retorna uma conexão com o MySQL. Se usar_database=False, conecta sem especificar o banco (para criação)."""
     config = DB_CONFIG.copy()
@@ -84,7 +87,7 @@ def buscar_paciente(termo):
         return resultados
     except Error as e:
         print(f"Erro ao buscar paciente: {e}")
-        return []
+        raise BancoError("a busca falhou") from e
 
 def salvar_ou_atualizar_paciente(nome, documento=None, sus=None):
     """Salva um novo paciente ou atualiza se já existir (por documento ou SUS), retornando o ID."""
@@ -120,7 +123,7 @@ def salvar_ou_atualizar_paciente(nome, documento=None, sus=None):
         return None
 
 def obter_ultima_sobra(paciente_id):
-    """Retorna a sobra_final da última dispensação do paciente (ou 0 se não houver)."""
+    """Retorna a sobra_final da última dispensação do paciente (0 só quando nunca houve uma)."""
     try:
         conn = obter_conexao(usar_database=True)
         cursor = conn.cursor()
@@ -134,7 +137,7 @@ def obter_ultima_sobra(paciente_id):
         return res[0] if res else 0
     except Error as e:
         print(f"Erro ao obter última sobra: {e}")
-        return 0
+        raise BancoError("não deu para ler a última sobra") from e
 
 def salvar_dispensacao(paciente_id, meses, cp_por_dia, sobra_inicial, total_caixas, sobra_final):
     """Registra uma nova dispensação no banco de dados."""
