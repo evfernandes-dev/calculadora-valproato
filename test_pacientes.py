@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import patch
 
-from pacientes import CadastroRecusado, procurar, separar_documento
+from pacientes import CadastroRecusado, depois_de_editar, procurar, separar_documento
 
 CPF = "11122233344"
 SUS = "700000000000001"
@@ -40,13 +40,26 @@ class ProcurarTests(unittest.TestCase):
 
     def test_carrega_direto_pelo_nome_completo_ou_pelo_documento(self) -> None:
         with patch("pacientes.buscar_paciente", return_value=[ANA]):
-            self.assertEqual(procurar(" ana  TESTE ", ""), ([ANA], True))
+            self.assertEqual(procurar(" aná  TESTE ", ""), ([ANA], True))
             self.assertEqual(procurar("", "111.222.333-44"), ([ANA], True))
 
     def test_nome_e_documento_de_pessoas_diferentes_pede_escolha(self) -> None:
         with patch("pacientes.buscar_paciente", return_value=[ANA]):
             self.assertEqual(procurar("Bruno", CPF), ([ANA], False))
             self.assertEqual(procurar("Ana Teste", SUS), ([ANA], False))
+
+
+class EditarTests(unittest.TestCase):
+    def test_sem_mudanca_continua_carregado(self) -> None:
+        self.assertIsNone(depois_de_editar(ANA, "Ana Teste", "111.222.333-44"))
+        self.assertIsNone(depois_de_editar(MARIANA, "Mariana Teste", ""))
+
+    def test_o_que_era_do_paciente_anterior_sai_da_tela(self) -> None:
+        self.assertEqual(depois_de_editar(ANA, "Bruno", CPF), ("Bruno", ""))
+        self.assertEqual(depois_de_editar(ANA, "Ana Teste", SUS), ("", SUS))
+
+    def test_completar_o_documento_mantem_o_nome(self) -> None:
+        self.assertEqual(depois_de_editar(MARIANA, "Mariana Teste", "7"), ("Mariana Teste", "7"))
 
 
 if __name__ == "__main__":

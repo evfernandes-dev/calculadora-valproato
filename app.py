@@ -3,7 +3,7 @@ import customtkinter as ctk
 from tkinter import ttk
 from calculadora import COMPRIMIDOS_POR_CAIXA, calcular_mensal
 from database import BancoError, inicializar_banco, buscar_paciente, salvar_ou_atualizar_paciente, obter_ultima_sobra, salvar_dispensacao
-from pacientes import CadastroRecusado, documento_de, procurar, separar_documento
+from pacientes import CadastroRecusado, depois_de_editar, documento_de, procurar, separar_documento
 
 ctk.set_appearance_mode("dark")
 
@@ -322,6 +322,8 @@ tabela.tag_configure("impar", background="#2A2A2A", foreground="#FFFFFF", font=F
 
 
 def escrever(campo, texto):
+    if campo.get() == texto:
+        return
     campo.delete(0, "end")
     if texto:
         campo.insert(0, texto)
@@ -417,7 +419,19 @@ def buscar_paciente_acao():
         escolher_paciente(encontrados)
 
 
+def ao_editar_paciente(_evento=None):
+    """Mudou o nome ou o documento: não é mais o paciente carregado."""
+    if paciente_atual is None:
+        return
+    restante = depois_de_editar(paciente_atual, entry_nome_paciente.get(), entry_doc_paciente.get())
+    if restante:
+        mostrar_paciente(None, *restante, "")
+        avisar("Os dados do paciente mudaram. Clique em Buscar de novo.", "#FFB74D")
+
+
 btn_buscar.configure(command=buscar_paciente_acao)
+entry_nome_paciente.bind("<KeyRelease>", ao_editar_paciente)
+entry_doc_paciente.bind("<KeyRelease>", ao_editar_paciente)
 
 
 def calcular():
@@ -463,6 +477,7 @@ def salvar_dispensacao_banco():
         lbl_erro.configure(text="Erro: MySQL está offline. Não é possível salvar.")
         return
 
+    ao_editar_paciente()  # pega também o que foi colado com o mouse
     nome = entry_nome_paciente.get().strip()
     doc = entry_doc_paciente.get().strip()
 

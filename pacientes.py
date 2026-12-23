@@ -3,6 +3,8 @@
 Fica fora da janela para dar para testar sem abrir a tela.
 """
 
+import unicodedata
+
 from database import buscar_paciente, limpar_documento
 
 
@@ -27,7 +29,11 @@ def documento_de(paciente):
 
 
 def mesmo_nome(a, b):
-    return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
+    """Compara ignorando maiúsculas, acentos e espaços a mais."""
+    def simplificar(nome):
+        sem_acento = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
+        return " ".join(sem_acento.split()).casefold()
+    return simplificar(a) == simplificar(b)
 
 
 def procurar(nome, doc):
@@ -47,3 +53,18 @@ def procurar(nome, doc):
     nome_bate = not nome or mesmo_nome(nome, p["nome"])
     doc_bate = not numero or numero in (limpar_documento(p["documento"]), limpar_documento(p["sus"]))
     return encontrados, nome_bate and doc_bate
+
+
+def depois_de_editar(paciente, nome, doc):
+    """Diz que nome e documento ficam na tela quando a pessoa edita um paciente carregado.
+
+    Devolve None se nada mudou. Se mudou, o que ainda era do paciente anterior sai.
+    """
+    nome_igual = mesmo_nome(nome, paciente["nome"])
+    doc_igual = limpar_documento(doc) == limpar_documento(documento_de(paciente))
+    if nome_igual and doc_igual:
+        return None
+    # Sem documento no cadastro, a pessoa pode estar só completando: o nome fica.
+    if nome_igual and documento_de(paciente):
+        nome = ""
+    return nome, "" if doc_igual else doc

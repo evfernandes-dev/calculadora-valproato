@@ -80,6 +80,16 @@ class TelaTests(unittest.TestCase):
             self.app.carregar_paciente(BRUNA)
         self.assertEqual(self.na_tela(), (3, "Bruna Dois", "", "0"))
 
+    def test_editar_o_nome_solta_o_paciente_carregado(self) -> None:
+        self.preencher(nome_paciente="Ana Teste")
+        self.buscar([ANA], sobra=40)
+        self.app.ao_editar_paciente()
+        self.assertEqual(self.na_tela()[0], 1)
+
+        self.preencher(nome_paciente="Bruno")
+        self.app.ao_editar_paciente()
+        self.assertEqual(self.na_tela(), (None, "Bruno", "", ""))
+
     def test_falha_na_busca_mostra_erro_e_apaga_a_sobra_anterior(self) -> None:
         self.preencher(nome_paciente="Ana", sobra="40")
         self.buscar(BancoError("a busca falhou"))
@@ -101,10 +111,10 @@ class TelaTests(unittest.TestCase):
         self.assertEqual(self.app.entry_cp.get(), "90")
 
     def test_cpf_e_cartao_sus_vao_para_campos_diferentes(self) -> None:
-        self.preencher(nome_paciente="Ana", meses="1", cp="60", sobra="0")
         for digitado, esperado in (("111.222.333-44", ("11122233344", None)), ("700000000000001", (None, "700000000000001"))):
             with self.subTest(digitado=digitado):
-                self.preencher(doc_paciente=digitado)
+                self.app = abrir_app()
+                self.preencher(nome_paciente="Ana", doc_paciente=digitado, meses="1", cp="60", sobra="0")
                 with patch.object(self.app, "salvar_ou_atualizar_paciente", return_value=1) as salvar:
                     with patch.object(self.app, "salvar_dispensacao", return_value=True):
                         self.app.salvar_dispensacao_banco()
