@@ -5,7 +5,7 @@ Fica fora da janela para dar para testar sem abrir a tela.
 
 import unicodedata
 
-from database import buscar_paciente, cadastrar_paciente, limpar_documento
+from database import buscar_paciente, cadastrar_paciente, limpar_documento, preencher_documento
 
 
 class CadastroRecusado(Exception):
@@ -79,3 +79,10 @@ def cadastrar(nome, doc, confirmar_homonimo):
     if any(mesmo_nome(p["nome"], nome) for p in buscar_paciente(nome)) and not confirmar_homonimo(nome):
         raise CadastroRecusado("Nada foi salvo. Clique em Buscar e escolha o paciente.")
     return {"id": cadastrar_paciente(nome, documento, sus), "nome": nome, "documento": documento, "sus": sus}
+
+
+def completar_documento(paciente, doc):
+    """Põe o documento digitado em um cadastro que estava sem."""
+    documento, sus = separar_documento(doc)
+    preencher_documento(paciente["id"], documento, sus)
+    return {**paciente, "documento": documento, "sus": sus}

@@ -14,6 +14,7 @@ class FalhaDoBancoTests(unittest.TestCase):
             (database.obter_ultima_sobra, (1,)),
             (database.buscar_paciente, ("Ana",)),
             (database.cadastrar_paciente, ("Ana",)),
+            (database.preencher_documento, (1, "11122233344")),
             (database.salvar_dispensacao, (1, 1, 2, 0, 2, 40)),
         ):
             with self.subTest(funcao=funcao.__name__), patch("builtins.print"):

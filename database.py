@@ -118,6 +118,25 @@ def cadastrar_paciente(nome, documento=None, sus=None):
         print(f"Erro ao cadastrar paciente: {e}")
         raise BancoError("o paciente não foi cadastrado") from e
 
+def preencher_documento(paciente_id, documento=None, sus=None):
+    """Grava o documento de quem ainda não tinha. Nunca troca um que já existe."""
+    try:
+        conn = obter_conexao(usar_database=True)
+        cursor = conn.cursor()
+
+        query = """
+            UPDATE pacientes SET documento = %s, sus = %s
+            WHERE id = %s AND COALESCE(documento, '') = '' AND COALESCE(sus, '') = ''
+        """
+        cursor.execute(query, (documento, sus, paciente_id))
+
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Error as e:
+        print(f"Erro ao gravar documento: {e}")
+        raise BancoError("o documento não foi gravado") from e
+
 def obter_ultima_sobra(paciente_id):
     """Retorna a sobra_final da última dispensação do paciente (0 só quando nunca houve uma)."""
     try:

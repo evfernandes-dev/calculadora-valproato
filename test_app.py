@@ -3,7 +3,7 @@
 import importlib
 import sys
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from database import BancoError
 
@@ -41,6 +41,10 @@ def abrir_app():
 
 class TelaTests(unittest.TestCase):
     def setUp(self) -> None:
+        # Se algum teste chegar no banco, falha aqui em vez de mexer em dados de verdade.
+        proibido = patch("database.obter_conexao", side_effect=AssertionError("teste não abre o banco"))
+        proibido.start()
+        self.addCleanup(proibido.stop)
         self.app = abrir_app()
 
     def preencher(self, **campos) -> None:
@@ -62,7 +66,7 @@ class TelaTests(unittest.TestCase):
         campos = (self.app.entry_nome_paciente, self.app.entry_doc_paciente, self.app.entry_sobra)
         return (paciente and paciente["id"], *(campo.get() for campo in campos))
 
-    def test_varios_resultados_nao_carregam_ninguem(self) -> None:
+    def test_varios_resultados_so_carregam_quem_foi_escolhido(self) -> None:
         self.preencher(nome_paciente="Ana Teste")
         self.buscar([ANA], sobra=40)
         self.assertEqual(self.na_tela(), (1, "Ana Teste", "11122233344", "40"))
@@ -73,9 +77,6 @@ class TelaTests(unittest.TestCase):
         escolher.assert_called_once_with([BRUNA, BRUNO])
         self.assertEqual(self.na_tela(), (None, "Brun", "", ""))
 
-    def test_carregar_troca_todos_os_campos_juntos(self) -> None:
-        self.preencher(nome_paciente="Ana Teste")
-        self.buscar([ANA], sobra=40)
         with patch.object(self.app, "obter_ultima_sobra", return_value=0):
             self.app.carregar_paciente(BRUNA)
         self.assertEqual(self.na_tela(), (3, "Bruna Dois", "", "0"))
@@ -89,6 +90,16 @@ class TelaTests(unittest.TestCase):
         self.preencher(nome_paciente="Bruno")
         self.app.ao_editar_paciente()
         self.assertEqual(self.na_tela(), (None, "Bruno", "", ""))
+
+    def test_documento_so_entra_em_cadastro_antigo_se_confirmar(self) -> None:
+        for confirma, doc_na_tela in ((False, ""), (True, "33344455566")):
+            with self.subTest(confirma=confirma), patch("pacientes.preencher_documento") as gravar:
+                self.preencher(doc_paciente="333.444.555-66")
+                self.app.messagebox.askyesno.return_value = confirma
+                with patch.object(self.app, "obter_ultima_sobra", return_value=30):
+                    self.app.carregar_paciente(BRUNA)
+                self.assertEqual(self.na_tela(), (3, "Bruna Dois", doc_na_tela, "30"))
+                self.assertEqual(gravar.call_args_list, [call(3, "33344455566", None)] if confirma else [])
 
     def test_falha_na_busca_mostra_erro_e_apaga_a_sobra_anterior(self) -> None:
         self.preencher(nome_paciente="Ana", sobra="40")

@@ -3,7 +3,7 @@ import customtkinter as ctk
 from tkinter import messagebox, ttk
 from calculadora import COMPRIMIDOS_POR_CAIXA, calcular_mensal
 from database import BancoError, inicializar_banco, obter_ultima_sobra, salvar_dispensacao
-from pacientes import CadastroRecusado, cadastrar, depois_de_editar, documento_de, procurar
+from pacientes import CadastroRecusado, cadastrar, completar_documento, depois_de_editar, documento_de, procurar
 
 ctk.set_appearance_mode("dark")
 
@@ -345,9 +345,23 @@ def mostrar_paciente(paciente, nome, doc, sobra):
     lbl_erro.configure(text="")
 
 
+def confirmar_documento(nome, doc):
+    return messagebox.askyesno(
+        "Cadastro sem documento",
+        f"{nome} está sem documento no cadastro.\n\nGravar {doc} para essa pessoa?",
+        default="no",
+    )
+
+
 def carregar_paciente(p):
+    doc = entry_doc_paciente.get().strip()
     try:
+        if doc and not documento_de(p) and confirmar_documento(p["nome"], doc):
+            p = completar_documento(p, doc)
         sobra = obter_ultima_sobra(p["id"])
+    except CadastroRecusado as e:
+        avisar(str(e))
+        return
     except BancoError as e:
         avisar(f"ERRO no banco: {e}. Tente de novo.")
         return
