@@ -3,6 +3,7 @@ import customtkinter as ctk
 from tkinter import ttk
 from calculadora import COMPRIMIDOS_POR_CAIXA, calcular_mensal
 from database import BancoError, inicializar_banco, buscar_paciente, salvar_ou_atualizar_paciente, obter_ultima_sobra, salvar_dispensacao
+from pacientes import CadastroRecusado, separar_documento
 
 ctk.set_appearance_mode("dark")
 
@@ -433,10 +434,11 @@ def salvar_dispensacao_banco():
     if not res:
         return
 
-    # Salva ou atualiza paciente
-    # Verifica se doc parece CPF ou SUS
-    documento = doc if doc else None
-    sus = doc if doc else None
+    try:
+        documento, sus = separar_documento(doc)
+    except CadastroRecusado as e:
+        lbl_erro.configure(text=str(e))
+        return
 
     # Salva paciente
     p_id = salvar_ou_atualizar_paciente(nome, documento=documento, sus=sus)

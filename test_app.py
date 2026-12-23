@@ -69,6 +69,16 @@ class TelaTests(unittest.TestCase):
         self.app.preencher_por_mes()
         self.assertEqual(self.app.entry_cp.get(), "90")
 
+    def test_cpf_e_cartao_sus_vao_para_campos_diferentes(self) -> None:
+        self.preencher(nome_paciente="Ana", meses="1", cp="60", sobra="0")
+        for digitado, esperado in (("111.222.333-44", ("11122233344", None)), ("700000000000001", (None, "700000000000001"))):
+            with self.subTest(digitado=digitado):
+                self.preencher(doc_paciente=digitado)
+                with patch.object(self.app, "salvar_ou_atualizar_paciente", return_value=1) as salvar:
+                    with patch.object(self.app, "salvar_dispensacao", return_value=True):
+                        self.app.salvar_dispensacao_banco()
+                self.assertEqual((salvar.call_args.kwargs["documento"], salvar.call_args.kwargs["sus"]), esperado)
+
 
 if __name__ == "__main__":
     unittest.main()
