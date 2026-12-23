@@ -189,8 +189,16 @@ entry_sobra.insert(0, "0")
 entry_sobra.grid(row=1, column=3, padx=14, pady=4, sticky="ew")
 
 
+por_dia_usado = ""
+
+
 def preencher_por_mes(_evento=None):
+    """Preenche o mensal quando o valor por dia muda. Se não mudou, vale o que foi digitado à mão."""
+    global por_dia_usado
     texto = entry_dia.get().strip()
+    if texto == por_dia_usado and entry_cp.get().strip():
+        return
+    por_dia_usado = texto
     try:
         por_dia = int(texto)
     except ValueError:

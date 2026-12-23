@@ -55,6 +55,20 @@ class TelaTests(unittest.TestCase):
         self.assertIn("ERRO no banco", self.aviso())
         self.assertEqual(self.app.entry_sobra.get(), "")
 
+    def test_valor_mensal_digitado_a_mao_prevalece(self) -> None:
+        self.preencher(meses="1", dia="2", sobra="0")
+        self.app.preencher_por_mes()
+        self.assertEqual(self.app.entry_cp.get(), "60")
+
+        self.preencher(cp="75")
+        self.app.preencher_por_mes()  # é o que acontece ao sair do campo "por dia"
+        self.assertEqual(self.app.calcular()["total_caixas"], 2)
+        self.assertEqual(self.app.entry_cp.get(), "75")
+
+        self.preencher(dia="3")
+        self.app.preencher_por_mes()
+        self.assertEqual(self.app.entry_cp.get(), "90")
+
 
 if __name__ == "__main__":
     unittest.main()
