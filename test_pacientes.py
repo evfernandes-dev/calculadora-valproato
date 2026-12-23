@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import patch
 
-from pacientes import CadastroRecusado, depois_de_editar, procurar, separar_documento
+from pacientes import CadastroRecusado, cadastrar, depois_de_editar, procurar, separar_documento
 
 CPF = "11122233344"
 SUS = "700000000000001"
@@ -60,6 +60,31 @@ class EditarTests(unittest.TestCase):
 
     def test_completar_o_documento_mantem_o_nome(self) -> None:
         self.assertEqual(depois_de_editar(MARIANA, "Mariana Teste", "7"), ("Mariana Teste", "7"))
+
+
+class CadastrarTests(unittest.TestCase):
+    def cadastrar(self, nome, doc, ja_existem, outra_pessoa=False):
+        with patch("pacientes.buscar_paciente", return_value=ja_existem):
+            with patch("pacientes.cadastrar_paciente", return_value=9) as gravar:
+                try:
+                    return cadastrar(nome, doc, lambda _nome: outra_pessoa), gravar
+                except CadastroRecusado:
+                    gravar.assert_not_called()
+                    raise
+
+    def test_paciente_novo(self) -> None:
+        paciente, gravar = self.cadastrar("Bruno", CPF, [])
+        gravar.assert_called_once_with("Bruno", CPF, None)
+        self.assertEqual(paciente["id"], 9)
+
+    def test_documento_de_outra_pessoa_nao_renomeia_ninguem(self) -> None:
+        with self.assertRaisesRegex(CadastroRecusado, "já é de Ana Teste"):
+            self.cadastrar("Bruno", CPF, [ANA], outra_pessoa=True)
+
+    def test_mesmo_nome_so_cadastra_se_a_pessoa_confirmar(self) -> None:
+        with self.assertRaises(CadastroRecusado):
+            self.cadastrar("mariana teste", "", [MARIANA])
+        self.assertEqual(self.cadastrar("mariana teste", "", [MARIANA], outra_pessoa=True)[0]["id"], 9)
 
 
 if __name__ == "__main__":

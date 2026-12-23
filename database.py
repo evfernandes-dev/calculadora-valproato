@@ -101,38 +101,22 @@ def buscar_paciente(termo):
         print(f"Erro ao buscar paciente: {e}")
         raise BancoError("a busca falhou") from e
 
-def salvar_ou_atualizar_paciente(nome, documento=None, sus=None):
-    """Salva um novo paciente ou atualiza se já existir (por documento ou SUS), retornando o ID."""
+def cadastrar_paciente(nome, documento=None, sus=None):
+    """Cadastra um paciente novo e retorna o ID. Nunca altera um cadastro que já existe."""
     try:
         conn = obter_conexao(usar_database=True)
-        cursor = conn.cursor(dictionary=True)
+        cursor = conn.cursor()
 
-        # Tenta encontrar por documento ou SUS se fornecidos
-        paciente_id = None
-        if documento or sus:
-            query_busca = "SELECT id FROM pacientes WHERE (documento IS NOT NULL AND documento = %s) OR (sus IS NOT NULL AND sus = %s)"
-            cursor.execute(query_busca, (documento or '', sus or ''))
-            res = cursor.fetchone()
-            if res:
-                paciente_id = res['id']
-
-        if paciente_id:
-            # Atualiza dados existentes
-            query_update = "UPDATE pacientes SET nome = %s, documento = %s, sus = %s WHERE id = %s"
-            cursor.execute(query_update, (nome, documento or None, sus or None, paciente_id))
-        else:
-            # Insere novo paciente
-            query_insert = "INSERT INTO pacientes (nome, documento, sus) VALUES (%s, %s, %s)"
-            cursor.execute(query_insert, (nome, documento or None, sus or None))
-            paciente_id = cursor.lastrowid
+        cursor.execute("INSERT INTO pacientes (nome, documento, sus) VALUES (%s, %s, %s)", (nome, documento, sus))
+        paciente_id = cursor.lastrowid
 
         conn.commit()
         cursor.close()
         conn.close()
         return paciente_id
     except Error as e:
-        print(f"Erro ao salvar/atualizar paciente: {e}")
-        return None
+        print(f"Erro ao cadastrar paciente: {e}")
+        raise BancoError("o paciente não foi cadastrado") from e
 
 def obter_ultima_sobra(paciente_id):
     """Retorna a sobra_final da última dispensação do paciente (0 só quando nunca houve uma)."""
@@ -166,7 +150,6 @@ def salvar_dispensacao(paciente_id, meses, cp_por_dia, sobra_inicial, total_caix
         conn.commit()
         cursor.close()
         conn.close()
-        return True
     except Error as e:
         print(f"Erro ao salvar dispensação: {e}")
-        return False
+        raise BancoError("a dispensação não foi salva") from e

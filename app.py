@@ -1,9 +1,9 @@
 # Interface da calculadora de Valproato com integração MySQL
 import customtkinter as ctk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 from calculadora import COMPRIMIDOS_POR_CAIXA, calcular_mensal
-from database import BancoError, inicializar_banco, buscar_paciente, salvar_ou_atualizar_paciente, obter_ultima_sobra, salvar_dispensacao
-from pacientes import CadastroRecusado, depois_de_editar, documento_de, procurar, separar_documento
+from database import BancoError, inicializar_banco, obter_ultima_sobra, salvar_dispensacao
+from pacientes import CadastroRecusado, cadastrar, depois_de_editar, documento_de, procurar
 
 ctk.set_appearance_mode("dark")
 
@@ -471,6 +471,14 @@ def calcular():
 botao_calcular.configure(command=calcular)
 
 
+def confirmar_homonimo(nome):
+    return messagebox.askyesno(
+        "Nome já cadastrado",
+        f"Já existe paciente com o nome {nome}.\n\nCadastrar OUTRA pessoa com o mesmo nome?",
+        default="no",
+    )
+
+
 def salvar_dispensacao_banco():
     global paciente_atual
     if not db_ok:
@@ -491,33 +499,22 @@ def salvar_dispensacao_banco():
         return
 
     try:
-        documento, sus = separar_documento(doc)
+        if paciente_atual is None:
+            paciente_atual = cadastrar(nome, doc, confirmar_homonimo)
+        salvar_dispensacao(
+            paciente_id=paciente_atual["id"],
+            meses=res["meses"],
+            cp_por_dia=int(entry_cp.get()) // DIAS_POR_MES,
+            sobra_inicial=int(entry_sobra.get()),
+            total_caixas=res["total_caixas"],
+            sobra_final=res["sobra_final"]
+        )
     except CadastroRecusado as e:
         lbl_erro.configure(text=str(e))
-        return
-
-    # Salva paciente
-    p_id = salvar_ou_atualizar_paciente(nome, documento=documento, sus=sus)
-    if not p_id:
-        lbl_erro.configure(text="Erro ao salvar paciente no MySQL.")
-        return
-
-    paciente_atual = {"id": p_id, "nome": nome, "documento": documento, "sus": sus}
-
-    # Salva dispensação
-    sucesso = salvar_dispensacao(
-        paciente_id=p_id,
-        meses=res["meses"],
-        cp_por_dia=int(entry_cp.get()) // DIAS_POR_MES if entry_cp.get().isdigit() else 0,
-        sobra_inicial=int(entry_sobra.get()) if entry_sobra.get().isdigit() else 0,
-        total_caixas=res["total_caixas"],
-        sobra_final=res["sobra_final"]
-    )
-
-    if sucesso:
-        lbl_status_paciente.configure(text="Dispensação salva com sucesso no MySQL!", text_color="#81C784")
+    except BancoError as e:
+        lbl_erro.configure(text=f"ERRO no banco: {e}. Tente de novo.")
     else:
-        lbl_erro.configure(text="Erro ao registrar dispensação no banco de dados.")
+        avisar(f"Dispensação de {paciente_atual['nome']} salva no MySQL!", "#81C784")
 
 
 botao_salvar.configure(command=salvar_dispensacao_banco)

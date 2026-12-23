@@ -110,15 +110,33 @@ class TelaTests(unittest.TestCase):
         self.app.preencher_por_mes()
         self.assertEqual(self.app.entry_cp.get(), "90")
 
-    def test_cpf_e_cartao_sus_vao_para_campos_diferentes(self) -> None:
-        for digitado, esperado in (("111.222.333-44", ("11122233344", None)), ("700000000000001", (None, "700000000000001"))):
-            with self.subTest(digitado=digitado):
-                self.app = abrir_app()
-                self.preencher(nome_paciente="Ana", doc_paciente=digitado, meses="1", cp="60", sobra="0")
-                with patch.object(self.app, "salvar_ou_atualizar_paciente", return_value=1) as salvar:
-                    with patch.object(self.app, "salvar_dispensacao", return_value=True):
-                        self.app.salvar_dispensacao_banco()
-                self.assertEqual((salvar.call_args.kwargs["documento"], salvar.call_args.kwargs["sus"]), esperado)
+    def salvar(self, novo_id=None) -> list:
+        """Clica em salvar e devolve em quais ids o banco gravou."""
+        with patch("pacientes.buscar_paciente", return_value=[]):
+            with patch("pacientes.cadastrar_paciente", return_value=novo_id) as self.cadastro:
+                with patch.object(self.app, "salvar_dispensacao") as gravar:
+                    self.app.salvar_dispensacao_banco()
+        return [chamada.kwargs["paciente_id"] for chamada in gravar.call_args_list]
+
+    def test_salva_no_paciente_carregado_sem_cadastrar_de_novo(self) -> None:
+        self.preencher(nome_paciente="Bruna Dois", meses="1", cp="60")
+        self.buscar([BRUNA])
+        self.assertEqual(self.salvar(), [3])
+        self.cadastro.assert_not_called()
+
+    def test_paciente_novo_sem_documento_e_cadastrado_uma_vez_so(self) -> None:
+        self.preencher(nome_paciente="Caio", meses="1", cp="60", sobra="0")
+        self.assertEqual(self.salvar(novo_id=7), [7])
+        self.cadastro.assert_called_once_with("Caio", None, None)
+        self.assertEqual(self.salvar(), [7])
+        self.cadastro.assert_not_called()
+
+    def test_nome_trocado_nao_grava_no_paciente_anterior(self) -> None:
+        self.preencher(nome_paciente="Ana Teste", meses="1", cp="60")
+        self.buscar([ANA], sobra=40)
+        self.preencher(nome_paciente="Bruno")
+        self.assertEqual(self.salvar(novo_id=8), [])
+        self.assertEqual(self.na_tela(), (None, "Bruno", "", ""))
 
 
 if __name__ == "__main__":

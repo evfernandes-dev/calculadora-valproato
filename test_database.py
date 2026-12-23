@@ -9,12 +9,17 @@ import database
 
 
 class FalhaDoBancoTests(unittest.TestCase):
-    def test_falha_nao_vira_sobra_zero_nem_lista_vazia(self) -> None:
-        for funcao, valor in ((database.obter_ultima_sobra, 1), (database.buscar_paciente, "Ana")):
+    def test_falha_nunca_parece_resposta(self) -> None:
+        for funcao, valores in (
+            (database.obter_ultima_sobra, (1,)),
+            (database.buscar_paciente, ("Ana",)),
+            (database.cadastrar_paciente, ("Ana",)),
+            (database.salvar_dispensacao, (1, 1, 2, 0, 2, 40)),
+        ):
             with self.subTest(funcao=funcao.__name__), patch("builtins.print"):
                 with patch("database.obter_conexao", side_effect=Error("fora do ar")):
                     with self.assertRaises(database.BancoError):
-                        funcao(valor)
+                        funcao(*valores)
 
     def test_sem_dispensacao_a_sobra_e_zero(self) -> None:
         conexao = MagicMock()
