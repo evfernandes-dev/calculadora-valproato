@@ -378,7 +378,7 @@ def calcular():
         meses = int(entry_meses.get())
         cp = int(entry_cp.get())
         sobra = int(entry_sobra.get())
-    except:
+    except ValueError:
         lbl_erro.configure(text="Digite apenas números inteiros nos campos de cálculo.")
         return None
 
