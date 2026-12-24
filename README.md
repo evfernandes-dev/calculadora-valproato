@@ -1,5 +1,7 @@
 # Valproate Calculator
 
+[![tests](https://github.com/evfernandes-dev/calculadora-valproato/actions/workflows/tests.yml/badge.svg)](https://github.com/evfernandes-dev/calculadora-valproato/actions/workflows/tests.yml)
+
 Python desktop app that helps plan valproate dispensing in a public pharmacy. It calculates sealed boxes and remaining tablets, and stores patient and dispensing history in MySQL.
 
 Used daily by 4 people at the public pharmacy where I work in Recife. It cut dispensing planning from 20 to 5 minutes.
